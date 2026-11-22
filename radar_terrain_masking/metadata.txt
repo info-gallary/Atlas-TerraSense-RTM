@@ -1,0 +1,23 @@
+[general]
+name=Radar Terrain Masking
+qgisMinimumVersion=3.22
+qgisMaximumVersion=3.99
+description=3D terrain-aspect radar occlusion, knife-edge diffraction, dual-mode Radar Vision and anisotropic EMCON least-cost trajectories (Processing provider).
+version=1.0.0
+author=Jayneshkumar Vishwakarma, Nisarg Vashi
+email=jayneshvivishwakarma@gmail.com, vashi.nisarg7@gmail.com
+about=Processing provider implementing two specifications by Jayneshkumar Vishwakarma:
+    (1) "3D Terrain-Aspect Radar Occlusion & Low-Altitude Trajectory" - Modules A-G: adaptive LAC/LoC flight floor, k = 4/3 refracted radar line-of-sight, aspect/radar exposure, Fresnel-Kirchhoff knife-edge diffraction (continuous attenuation raster), pulse-Doppler radial-velocity routing rule, TRN terrain-heterogeneity penalty, ISA air-density power scaling, unified friction surface C_total and an anisotropic 8-neighbour Dijkstra trajectory exported as 3D LineStringZ.
+    (2) "Radar Vision & Electromagnetic Visibility Engine" (RADAR-VIS-01) - dual-mode geometric line-of-sight vs. refraction + ITU-R P.526 diffraction with a 3-zone Radar Vision map.
+    Runs fully air-gapped with the NumPy, SciPy and GDAL shipped with QGIS; GRASS r.viewshed is optional.
+tracker=
+repository=
+homepage=
+category=Analysis
+icon=icons/icon.png
+tags=radar,viewshed,line of sight,visibility,diffraction,fresnel,refraction,terrain masking,least cost path,uav,drone,emcon,dsm,processing
+experimental=False
+deprecated=False
+hasProcessingProvider=yes
+server=False
+changelog=1.0.0 - Initial release: Modules A-G, composite cost, EMCON routing, Radar Vision (RADAR-VIS-01).

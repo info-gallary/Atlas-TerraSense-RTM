@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="10" fill="#10263a"/>
+  <!-- radar coverage sweep -->
+  <path d="M14 40 L14 6 A34 34 0 0 1 46 26 Z" fill="#e8463a" fill-opacity="0.45"/>
+  <path d="M14 22 A18 18 0 0 1 30 32" fill="none" stroke="#ff9a87" stroke-width="1.6"/>
+  <path d="M14 12 A28 28 0 0 1 39 27" fill="none" stroke="#ff9a87" stroke-width="1.6"/>
+  <!-- terrain -->
+  <path d="M0 64 L0 46 L14 40 L24 47 L38 24 L52 44 L64 38 L64 64 Z" fill="#3f7a4c"/>
+  <path d="M38 24 L44 33 L40.5 32 L37 35.5 L34 30.5 Z" fill="#eaf2f6"/>
+  <!-- radar shadow behind the ridge -->
+  <path d="M38 24 L64 34 L64 38 L52 44 Z" fill="#0b1a28" fill-opacity="0.55"/>
+  <!-- radar mast and dish -->
+  <rect x="12.6" y="34" width="2.8" height="7" fill="#d7e3ea"/>
+  <path d="M8 31 Q14 39 20 31 Z" fill="#d7e3ea"/>
+  <circle cx="14" cy="32.5" r="1.4" fill="#e8463a"/>
+  <!-- EMCON trajectory through the masked valley -->
+  <path d="M4 58 C 18 54, 28 60, 40 52 S 56 50, 61 46" fill="none" stroke="#ff2bd6"
+        stroke-width="2.6" stroke-linecap="round" stroke-dasharray="4 2.5"/>
+</svg>

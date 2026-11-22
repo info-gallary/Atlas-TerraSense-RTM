@@ -1,0 +1,12 @@
+# build output (the zip is attached to GitHub Releases)
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# GDAL/QGIS side-car files created when rasters are opened
+*.aux.xml
+
+# source specifications (shared separately by the author)
+Context/
