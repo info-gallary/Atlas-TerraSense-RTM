@@ -12,6 +12,10 @@ The plugin runs **fully air-gapped**. It needs only the NumPy, SciPy and GDAL th
 | ![route](docs/demo_attenuation_route.png) | ![zones](docs/demo_radar_vision_zones.png) |
 | Red = direct line of sight, green = masked; magenta = least-cost route | Red = Class 1 direct, orange = Class 2 spillover, green = Class 3 blind |
 
+**Demo videos** (attached to the v1.0.0 release):
+- `radar_terrain_masking_qgis_demo.mp4`: the plugin running in the real QGIS 3.44 desktop app on real terrain. It covers the menu, the toolbox, the dialogs, a run, styled results, the attribute table and Radar Vision. See [section 8](#8-proof-on-real-terrain-copernicus-dem).
+- `radar_terrain_masking_real_terrain.mp4`: a cinematic 3D explainer of the same results.
+
 ---
 
 ## 1. Install
@@ -145,7 +149,19 @@ The plugin was also run on real elevation data:
 
 The script calls the plugin's own Processing algorithms headlessly, exactly as the toolbox does.
 
-**Video (1080p, ~80 s):** `radar_terrain_masking_real_terrain.mp4`, attached to the **v1.0.0 release** (kept out of the repository to keep it small). It shows the radars sweeping the real valley, the diffraction field, and a chase-camera flight of both routes with a live "seen by radar" counter.
+**Software demo (1080p, ~1:45):** `radar_terrain_masking_qgis_demo.mp4`, attached to the **v1.0.0 release**. It is the real QGIS desktop application with the plugin installed, working on this data:
+- the Raster menu and toolbar entries, and the Processing Toolbox search
+- the full-pipeline dialog, a run, and the styled outputs
+- toggling layers and reading the route's attribute table
+- Radar Vision Mode 2 from the toolbar
+
+A script drives the GUI, and QGIS captures its own windows frame by frame. Only the pointer, captions and zooms are added afterwards. The run times shown are measured during the recording, so they are slower than normal.
+
+| Full-pipeline dialog in QGIS | Radar Vision zones + EMCON route in QGIS |
+| --- | --- |
+| ![dialog](docs/qgis_demo_dialog.jpg) | ![zones](docs/qgis_demo_zones.jpg) |
+
+**3D video (1080p, ~80 s):** `radar_terrain_masking_real_terrain.mp4`, also attached to the release. It shows the radars sweeping the real valley, the diffraction field, and a chase-camera flight of both routes with a live "seen by radar" counter. Both videos are kept out of the repository to keep it small.
 
 ![Radar coverage on real terrain](docs/real_terrain_coverage.jpg)
 
@@ -185,9 +201,10 @@ To reproduce, run these with the OSGeo4W `python-qgis.bat`. You need internet ac
 ```bat
 python-qgis.bat scripts\real_dem_demo.py     :: about 3 min; writes real_dem_demo\ (DEM, visibility, attenuation, 3 routes, results.json, summary.md)
 python-qgis.bat scripts\make_video.py        :: 3D render (needs: pip install vtk, and ffmpeg on PATH); writes dist\radar_terrain_masking_real_terrain.mp4 + docs\ stills
+python-qgis.bat scripts\record_gui_demo.py   :: ~15 min; drives the real QGIS GUI offscreen (nothing appears on screen, your profile is untouched); writes dist\radar_terrain_masking_qgis_demo.mp4 + docs\qgis_demo_*.jpg (needs ffmpeg)
 ```
 
-The plugin itself needs neither VTK nor ffmpeg; they are only used to make the video.
+The plugin itself needs neither VTK nor ffmpeg; they are only used to make the videos.
 
 Two notes on the data:
 - Copernicus GLO-30 is a surface model, so it serves as both DSM and DEM here.
@@ -208,9 +225,9 @@ radar_terrain_masking/      the plugin (install this folder or the zip)
   core/                     QGIS-independent NumPy/SciPy engine (unit-tested)
   algorithms/               Processing algorithms, styling, GRASS bridge
 tests/                      unit + QGIS integration tests
-scripts/                    sample data, demo rendering, real-DEM proof + video, packaging, test runner
+scripts/                    sample data, demo rendering, real-DEM proof, both videos, packaging, test runner
 sample_data/                synthetic demo theatre
-docs/                       README images (synthetic demo + real-terrain stills)
+docs/                       README images (synthetic demo, real-terrain stills, QGIS GUI stills)
 dist/                       installable zip
 ```
 
