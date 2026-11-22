@@ -136,7 +136,64 @@ These came up during implementation and were verified numerically. Please review
 
 Run everything with `scripts\run_tests.bat [OSGeo4W folder]`. Set `QGIS_APP=qgis-ltr` first to test the LTR build.
 
-## 8. Limitations
+## 8. Proof on real terrain (Copernicus DEM)
+
+The plugin was also run on real elevation data:
+- **Data:** a 27 × 27 km window of the Copernicus GLO-30 DEM over the Beas valley near Kullu, Himachal Pradesh. That's 900 × 900 cells at 30 m, with elevations of 1,208–4,912 m.
+- **Radars:** two hypothetical sites on ridge tops, R1 (S-band surveillance, 30 km range) and R2 (X-band tracker, 20 km range).
+- **Mission:** a UAS flies from the valley floor to a side valley 18 km away.
+
+The script calls the plugin's own Processing algorithms headlessly, exactly as the toolbox does.
+
+**Video (1080p, ~80 s):** `radar_terrain_masking_real_terrain.mp4`, attached to the **v1.0.0 release** (kept out of the repository to keep it small). It shows the radars sweeping the real valley, the diffraction field, and a chase-camera flight of both routes with a live "seen by radar" counter.
+
+![Radar coverage on real terrain](docs/real_terrain_coverage.jpg)
+
+| Chase camera: EMCON route hidden by terrain | Both routes compared |
+| --- | --- |
+| ![flight](docs/real_terrain_flight.jpg) | ![routes](docs/real_terrain_routes.jpg) |
+
+**The visibility is correct.**
+
+| Check | Result |
+| --- | --- |
+| Plugin vs GRASS r.viewshed, all 810,000 cells | 98.92 % agree |
+| Plugin vs an independent brute-force ray test (bilinear terrain every 5 m, 4,000 random in-range cells) | 99.15 % agree |
+
+The disagreements are mostly isolated cells along visibility edges, where rays graze the terrain.
+
+**The routing hides the aircraft.** All routes share the same 3 m flight floor and fly at 25 m/s.
+
+| Route | Length | Time in radar line of sight | Path exposed |
+| --- | --- | --- | --- |
+| Straight line (reference) | 18.4 km | 434 s | 59.0 % |
+| Radar-blind least-cost (all radar weights 0) | 21.8 km | 392 s | 45.1 % |
+| Light stealth (every default weight ÷ 50) | 24.0 km | 146 s | 15.2 % |
+| **EMCON, plugin defaults** | 39.9 km | **24 s** | **1.5 %** |
+
+The weights set the trade-off between stealth and distance:
+- **Light weights:** 63 % less time in radar line of sight for only 10 % extra distance.
+- **Default weights (W_los = 100):** a hidden cell is about 100 times cheaper than a visible one. The route therefore cuts exposure by 94 %, but takes an 83 % longer path through the deep shadow below R1's ridge.
+
+**RADAR-VIS-01 on the same terrain:**
+- **Mode 1** (geometric line of sight) sees 324.9 km².
+- **Mode 2** (k = 4/3 refraction with diffraction) splits the area into zone 1, clear (324.0 km²); zone 2, diffraction (25.0 km²); and zone 3, deep shadow (380.0 km²).
+- The 25 km² of zone 2 is ground the geometric mode reports as safe but diffraction still reaches.
+
+To reproduce, run these with the OSGeo4W `python-qgis.bat`. You need internet access the first time, to download the DEM tiles from the public AWS open-data bucket.
+
+```bat
+python-qgis.bat scripts\real_dem_demo.py     :: about 3 min; writes real_dem_demo\ (DEM, visibility, attenuation, 3 routes, results.json, summary.md)
+python-qgis.bat scripts\make_video.py        :: 3D render (needs: pip install vtk, and ffmpeg on PATH); writes dist\radar_terrain_masking_real_terrain.mp4 + docs\ stills
+```
+
+The plugin itself needs neither VTK nor ffmpeg; they are only used to make the video.
+
+Two notes on the data:
+- Copernicus GLO-30 is a surface model, so it serves as both DSM and DEM here.
+- Copernicus DEM GLO-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA. The radar sites are invented for the demonstration.
+
+## 9. Limitations
 
 - **Single dominant knife edge.** Multi-ridge paths are not modelled with the Deygout or Epstein-Peterson methods, so the loss is under-estimated there. That errs on the safe side for the aircraft.
 - **Exposure, not detection probability.** Antenna patterns, the radar equation and RCS, clutter statistics and multipath are not modelled. The outputs describe geometric and propagation exposure.
@@ -144,15 +201,16 @@ Run everything with `scripts\run_tests.bat [OSGeo4W folder]`. Set `QGIS_APP=qgis
 - **Staircase routes.** The route follows the 8-neighbour lattice at raster resolution and is not smoothed.
 - **GRASS engine in LoC mode.** It can only place targets at a constant height above its input surface, so for LoC it approximates DSM + offset. Use the built-in engine (the default) for the exact flight floor.
 
-## 9. Repository layout
+## 10. Repository layout
 
 ```text
 radar_terrain_masking/      the plugin (install this folder or the zip)
   core/                     QGIS-independent NumPy/SciPy engine (unit-tested)
   algorithms/               Processing algorithms, styling, GRASS bridge
 tests/                      unit + QGIS integration tests
-scripts/                    sample data, demo rendering, packaging, test runner
+scripts/                    sample data, demo rendering, real-DEM proof + video, packaging, test runner
 sample_data/                synthetic demo theatre
+docs/                       README images (synthetic demo + real-terrain stills)
 dist/                       installable zip
 ```
 

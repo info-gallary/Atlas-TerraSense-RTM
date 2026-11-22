@@ -1,6 +1,9 @@
 # build output (the zip is attached to GitHub Releases)
 dist/
 
+# real-terrain proof outputs (recreated by scripts/real_dem_demo.py)
+real_dem_demo/
+
 # Python
 __pycache__/
 *.py[cod]
