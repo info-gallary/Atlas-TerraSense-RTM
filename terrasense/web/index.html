@@ -36,7 +36,7 @@
   <nav aria-label="Workspace">
     <a class="nav-item active" href="#workspace"><svg><use href="#terrain"/></svg> Terrain Workspace</a>
     <a class="nav-item" href="#decision"><svg><use href="#brief"/></svg> Decision Brief</a>
-    <button class="nav-item" id="tools-nav"><svg><use href="#tools"/></svg> MCP Tools</button>
+    <button class="nav-item" id="tools-nav"><svg><use href="#tools"/></svg> MCP Tools <span class="nav-count" id="call-count" title="MCP tool calls this session" hidden>0</span></button>
   </nav>
   <div class="sidebar-bottom">
     <div class="connection"><i id="connection-dot"></i><div><strong id="connection-title">Connecting to MCP</strong><small>Atlas TerraSense server</small></div></div>
@@ -141,6 +141,7 @@
               <button id="reset-sites" class="link-button" type="button" hidden>Back to reference sites</button>
             </div>
             <div id="narrative" hidden></div>
+            <div id="trail" class="trail" hidden></div>
           </div>
         </div>
       </section>
@@ -156,9 +157,23 @@
     <div class="dialog-actions"><button class="button subtle" id="clear-key" type="button">Remove key</button><button class="button primary" type="submit">Save for this session</button></div>
   </form>
 </dialog>
-<dialog id="tools-dialog" aria-labelledby="tools-title">
+<dialog id="tools-dialog" class="wide" aria-labelledby="tools-title">
   <header class="dialog-header"><h2 id="tools-title">MCP tools</h2><button class="icon-button" data-close aria-label="Close"><svg><use href="#close"/></svg></button></header>
-  <div id="tool-list">Connecting to the server…</div>
+  <p>Every map, measurement and brief in this workspace is a call to these tools on the local TerraSense MCP server. Any MCP client, including an AI agent, can call the same tools.</p>
+  <div class="segments tabs" role="tablist" aria-label="MCP views">
+    <button role="tab" id="tab-tools" aria-controls="tool-list" aria-selected="true">Tools</button>
+    <button role="tab" id="tab-activity" aria-controls="activity" aria-selected="false">Activity</button>
+    <button role="tab" id="tab-connect" aria-controls="connect" aria-selected="false">Connect an agent</button>
+  </div>
+  <div id="tool-list" class="tab-panel" role="tabpanel" aria-labelledby="tab-tools">Connecting to the server…</div>
+  <div id="activity" class="tab-panel" role="tabpanel" aria-labelledby="tab-activity" hidden>
+    <ol id="activity-list" class="activity" aria-live="polite"></ol>
+  </div>
+  <div id="connect" class="tab-panel" role="tabpanel" aria-labelledby="tab-connect" hidden>
+    <p>Add TerraSense to your MCP client's server list, with your own Python and repository paths. The agent then starts with <code>list_terrain_datasets</code> and passes the dataset ID to the other tools.</p>
+    <pre id="connect-config"></pre>
+    <div class="dialog-actions"><button class="button subtle" id="copy-config" type="button"><svg><use href="#download"/></svg><span>Copy configuration</span></button></div>
+  </div>
 </dialog>
 </body>
 </html>

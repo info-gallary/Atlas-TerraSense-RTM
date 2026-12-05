@@ -7,8 +7,11 @@ series: a 3.5 s opening card (the Logo/ banner with a slow push-in), the logo ba
 corner for the whole programme, a 3 s closing card, and cross-fades between the parts.
 
 The unbranded masters are kept in dist/masters/ and the branded result takes the original file name.
-After re-rendering a video with make_video.py or record_gui_demo.py, run this with --adopt so the new
-render in dist/ replaces its master before branding.
+After re-rendering a video with make_video.py or record_gui_demo.py, run this with --adopt and the
+video's name so the new render in dist/ replaces its master before branding, for example
+    python scripts/brand_videos.py --adopt qgis_demo
+Without a name every video is processed, and --adopt would then also take an already branded file
+in dist/ as its master.
 """
 import os
 import shutil
@@ -113,12 +116,16 @@ def main():
     if not ff:
         sys.exit("ffmpeg not found - put it on PATH or set FFMPEG")
     adopt = "--adopt" in sys.argv
+    names = [a for a in sys.argv[1:] if not a.startswith("--")]
+    videos = [v for v in VIDEOS if not names or any(n in v[0] for n in names)]
+    if not videos:
+        sys.exit("no video matches {} - choose from {}".format(names, [v[0] for v in VIDEOS]))
     preview = float(os.environ["BRAND_PREVIEW"]) if os.environ.get("BRAND_PREVIEW") else None
     masters = os.path.join(DIST, "masters")
     os.makedirs(masters, exist_ok=True)
     badge = os.path.join(masters, "atlas_badge.png")
     print("badge {}x{} px".format(*make_badge(badge)))
-    for name, crf, extra in VIDEOS:
+    for name, crf, extra in videos:
         final, master = os.path.join(DIST, name), os.path.join(masters, name)
         if os.path.exists(final) and (adopt or not os.path.exists(master)):
             shutil.move(final, master)

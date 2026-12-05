@@ -64,6 +64,28 @@ class TerraSenseTests(unittest.TestCase):
         self.assertEqual(wide["screening"]["eligible_pct"], 100)
         self.assertEqual(len(wide["screening"]["sites"]), 3)
 
+    def test_brief_cites_its_mcp_calls_and_activity_logs_them(self):
+        last = max([c["id"] for c in self.client.get("/api/activity").json()["calls"]], default=0)
+        sites = [{"name": "Bench", "x": .2, "y": .2}, {"name": "Floor", "x": .5, "y": .9}]
+        brief = self.client.post("/api/brief", json={"slope": 18, "roughness": 15, "sites": sites}).json()
+        trace = brief["trace"]
+        self.assertEqual(sorted(c["tool"] for c in trace), ["describe_terrain", "screen_survey_sites"])
+        self.assertTrue(all(c["ok"] and c["ms"] >= 0 for c in trace))
+        screen = next(c for c in trace if c["tool"] == "screen_survey_sites")
+        # Site lists are counted in the log, not copied into it.
+        self.assertEqual(screen["arguments"], {"dataset": "ladakh", "slope_limit": 18, "roughness_limit": 15,
+                                               "sites": 2})
+
+        calls = self.client.get("/api/activity", params={"after": last}).json()["calls"]
+        self.assertEqual({c["id"] for c in trace}, {c["id"] for c in calls})
+        self.assertEqual([c["id"] for c in calls], sorted((c["id"] for c in calls), reverse=True))
+        self.assertEqual(self.client.get("/api/activity", params={"after": calls[0]["id"]}).json()["calls"], [])
+
+    def test_failed_tool_call_is_logged(self):
+        self.assertEqual(self.client.get("/api/overview", params={"dataset": "nowhere"}).status_code, 422)
+        newest = self.client.get("/api/activity").json()["calls"][0]
+        self.assertEqual((newest["tool"], newest["ok"]), ("describe_terrain", False))
+
     def test_user_placed_sites_are_screened(self):
         sites = [{"name": "North bench", "x": .2, "y": .2},
                  {"name": "Valley floor", "x": .5, "y": .9},

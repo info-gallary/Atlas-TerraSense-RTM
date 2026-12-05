@@ -19,7 +19,7 @@ The plugin runs **fully air-gapped**. It needs only the NumPy, SciPy and GDAL th
 | Red = direct line of sight, green = masked; magenta = least-cost route | Red = Class 1 direct, orange = Class 2 spillover, green = Class 3 blind |
 
 **Demo videos** (attached to the v1.0.0 release):
-- `radar_terrain_masking_qgis_demo.mp4`: the plugin running in the real QGIS 3.44 desktop app on real terrain. It covers the menu, the toolbox, the dialogs, a run, styled results, the attribute table and Radar Vision. See [section 8](#8-proof-on-real-terrain-copernicus-dem).
+- `radar_terrain_masking_qgis_demo.mp4`: the plugin running in the real QGIS 3.44 desktop app on real terrain. It covers the menu, the toolbox, the dialogs, a run, styled results, the attribute table and Radar Vision. Part 2 shows the TerraSense portal over MCP: the tool catalogue, a decision brief with the evidence trail of tool calls behind it, and the MCP activity log. See [section 8](#8-proof-on-real-terrain-copernicus-dem).
 - `radar_terrain_masking_real_terrain.mp4`: a cinematic 3D explainer of the same results.
 
 ---
@@ -155,17 +155,27 @@ The plugin was also run on real elevation data:
 
 The script calls the plugin's own Processing algorithms headlessly, exactly as the toolbox does.
 
-**Software demo (1080p, ~1:45):** `radar_terrain_masking_qgis_demo.mp4`, attached to the **v1.0.0 release**. It is the real QGIS desktop application with the plugin installed, working on this data:
+**Software demo (1080p, ~3 min):** `radar_terrain_masking_qgis_demo.mp4`, attached to the **v1.0.0 release**. Part 1 is the real QGIS desktop application with the plugin installed, working on this data:
 - the Raster menu and toolbar entries, and the Processing Toolbox search
 - the full-pipeline dialog, a run, and the styled outputs
 - toggling layers and reading the route's attribute table
 - Radar Vision Mode 2 from the toolbar
 
-A script drives the GUI, and QGIS captures its own windows frame by frame. Only the pointer, captions and zooms are added afterwards. The run times shown are measured during the recording, so they are slower than normal.
+Part 2 is the [TerraSense portal](terrasense/README.md) on its bundled synthetic dataset:
+- the seven MCP tools, and the client configuration that gives an AI agent the same tools
+- terrain layers and user-placed candidate sites, each screened by an MCP tool
+- a decision brief, with the evidence trail of MCP calls behind its figures
+- the live MCP activity log, and the 3D terrain view
+
+A script drives the GUI, and QGIS captures its own windows frame by frame. The portal is driven the same way in a headless browser, which captures the page. Only the pointer, captions and zooms are added afterwards. The run times shown are measured during the recording, so they are slower than normal.
 
 | Full-pipeline dialog in QGIS | Radar Vision zones + EMCON route in QGIS |
 | --- | --- |
 | ![dialog](docs/qgis_demo_dialog.jpg) | ![zones](docs/qgis_demo_zones.jpg) |
+
+| TerraSense: decision brief with its evidence trail | TerraSense: MCP activity log |
+| --- | --- |
+| ![evidence trail](docs/terrasense_portal_evidence_trail.jpg) | ![MCP activity](docs/terrasense_portal_mcp_activity.jpg) |
 
 **3D video (1080p, ~80 s):** `radar_terrain_masking_real_terrain.mp4`, also attached to the release. It shows the radars sweeping the real valley, the diffraction field, and a chase-camera flight of both routes with a live "seen by radar" counter. Both videos are kept out of the repository to keep it small.
 
@@ -207,8 +217,11 @@ To reproduce, run these with the OSGeo4W `python-qgis.bat`. You need internet ac
 ```bat
 python-qgis.bat scripts\real_dem_demo.py     :: about 3 min; writes real_dem_demo\ (DEM, visibility, attenuation, 3 routes, results.json, summary.md)
 python-qgis.bat scripts\make_video.py        :: 3D render (needs: pip install vtk, and ffmpeg on PATH); writes dist\radar_terrain_masking_real_terrain.mp4 + docs\ stills
-python-qgis.bat scripts\record_gui_demo.py   :: ~15 min; drives the real QGIS GUI offscreen (nothing appears on screen, your profile is untouched); writes dist\radar_terrain_masking_qgis_demo.mp4 + docs\qgis_demo_*.jpg (needs ffmpeg)
+python-qgis.bat scripts\record_gui_demo.py   :: ~15 min; drives the real QGIS GUI offscreen (nothing appears on screen, your profile is untouched), then the TerraSense portal in headless Chrome or Edge; writes dist\radar_terrain_masking_qgis_demo.mp4 + docs\qgis_demo_*.jpg + docs\terrasense_portal_*.jpg (needs ffmpeg)
+python scripts\brand_videos.py --adopt qgis_demo   :: adds the Atlas opening card, badge and closing card to the new render
 ```
+
+The portal part runs under a Python with `terrasense/requirements.txt` installed. QGIS's Python usually lacks them, so set `TERRASENSE_PYTHON` to that Python, or `RTM_DEMO_NO_PORTAL=1` to record the QGIS part only.
 
 The plugin itself needs neither VTK nor ffmpeg; they are only used to make the videos.
 

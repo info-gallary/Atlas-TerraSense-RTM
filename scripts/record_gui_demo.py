@@ -1,4 +1,4 @@
-"""Record a demo video of the plugin running inside the real QGIS desktop application.
+"""Record the software demo: the plugin inside the real QGIS desktop, then the TerraSense portal.
 
     python-qgis.bat scripts\\record_gui_demo.py      (after scripts\\real_dem_demo.py)
 
@@ -9,8 +9,14 @@
    Raster menu, the Processing Toolbox, the plugin's algorithm dialogs, Run, the layer panel and
    the attribute table. After every step QGIS grabs its own windows (QWidget.grab), so every
    pixel of the UI is real QGIS output.
-3. Post-production adds a mouse pointer, click ripples, captions, gentle zooms and title cards
-   and encodes dist/radar_terrain_masking_qgis_demo.mp4 with ffmpeg (PATH or FFMPEG).
+3. scripts/record_portal_demo.py then records part 2: the TerraSense portal in a headless
+   browser, driven with real mouse and keyboard input (MCP tools, decision brief, evidence trail,
+   MCP activity log). It needs a Python with the TerraSense requirements: set TERRASENSE_PYTHON
+   if that is not the Python on PATH. RTM_DEMO_NO_PORTAL=1 records the QGIS part only.
+4. Post-production adds a mouse pointer, click ripples, captions, gentle zooms, title and chapter
+   cards and encodes dist/radar_terrain_masking_qgis_demo.mp4 with ffmpeg (PATH or FFMPEG).
+   RTM_KEEP_FRAMES=1 keeps the captured frames; RTM_DEMO_POSTONLY=<qgis frames>;<portal frames>
+   re-runs only post-production on them.
 
 Algorithm run times quoted in the captions are measured during the recording.
 """
@@ -800,15 +806,26 @@ def _ease(t):
     return t * t * (3 - 2 * t)
 
 
-def post(frames_dir, out_mp4, stills=None):  # noqa: C901
+CHAPTERS = {  # cards shown before each segment after the first: kicker, title, subtitle, footnote
+    1: ("PART 2", "TerraSense portal",
+        "Terrain screening over MCP: tool catalogue, decision brief, evidence trail",
+        "Captured from the browser - every frame is the real portal"),
+}
+STILL_PREFIX = ["qgis_demo_", "terrasense_portal_"]
+
+
+def post(segments, out_mp4, stills=None):  # noqa: C901
+    """Turn captured segments (QGIS first, then the TerraSense portal) into one video."""
     import numpy as np
     from PIL import Image, ImageDraw, ImageFilter
 
-    rows = [json.loads(line) for line in open(os.path.join(frames_dir, "meta.jsonl"), encoding="utf-8")]
-    head = rows[0]["head"]
-    rows = rows[1:]
-    s = head["w"] / LW
-    print("post: {} captured frames at {}x{} (dpr {:.3f})".format(len(rows), head["w"], head["h"], head["dpr"]))
+    parts = []
+    for folder in segments:
+        rows = [json.loads(line) for line in open(os.path.join(folder, "meta.jsonl"), encoding="utf-8")]
+        head = rows[0]["head"]
+        parts.append((folder, head, rows[1:]))
+        print("post: {} captured frames at {}x{} (dpr {:.3f}) from {}".format(
+            len(rows) - 1, head["w"], head["h"], head["dpr"], folder))
 
     f_kick, f_text = _font(23, "Bold"), _font(33, "SemiBold")
     f_title, f_sub, f_small = _font(92, "Bold"), _font(38, "Regular"), _font(26, "SemiBold")
@@ -826,8 +843,8 @@ def post(frames_dir, out_mp4, stills=None):  # noqa: C901
         enc.stdin.write(np.asarray(img.convert("RGB")).tobytes())
         n_out[0] += 1
 
-    def load(i):
-        return Image.open(os.path.join(frames_dir, "f%05d.jpg" % rows[i]["f"])).convert("RGB")
+    def load(folder, row):
+        return Image.open(os.path.join(folder, "f%05d.jpg" % row["f"])).convert("RGB")
 
     def full(img):
         return img.resize((W, H), Image.LANCZOS)
@@ -840,32 +857,39 @@ def post(frames_dir, out_mp4, stills=None):  # noqa: C901
         tw = d.textlength(text, font=font)
         d.text(((W - tw) / 2, y), text, font=font, fill=fill)
 
+    def card(bd, kicker, title, sub, foot, n=120, fade_from=None, from_black=False):
+        """Kicker, title, subtitle and a footnote rising in over a blurred still."""
+        img = None
+        for k in range(n):
+            img = bd.copy().convert("RGBA")
+            ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov)
+            a = _ease((k - 8) / 22)
+            dy = 18 * (1 - a)
+            al = int(255 * a)
+            centered(d, 330 + dy, kicker, f_small, ACCENT + (al,))
+            centered(d, 372 + dy, title, f_title, (255, 255, 255, al))
+            a2 = _ease((k - 22) / 22)
+            centered(d, 498, sub, f_sub, (220, 228, 240, int(255 * a2)))
+            a3 = _ease((k - 36) / 22)
+            d.rounded_rectangle([W / 2 - 330, 580, W / 2 + 330, 584], 2, fill=ACCENT + (int(200 * a3),))
+            centered(d, 610, foot, f_small, (170, 182, 200, int(255 * a3)))
+            img.alpha_composite(ov)
+            img = img.convert("RGB")
+            if from_black and k < 15:
+                img = Image.blend(Image.new("RGB", (W, H), (0, 0, 0)), img, k / 15)
+            elif fade_from is not None and k < xf:
+                img = Image.blend(fade_from, img, _ease(k / xf))
+            emit(img)
+        return img
+
     # ---------------- title card
-    first = load(0)
-    bd = backdrop(first)
-    title_n, xf = 120, 18
-    for k in range(title_n):
-        img = bd.copy().convert("RGBA")
-        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        d = ImageDraw.Draw(ov)
-        a = _ease((k - 8) / 22)
-        dy = 18 * (1 - a)
-        al = int(255 * a)
-        centered(d, 330 + dy, "LIVE SOFTWARE DEMO", f_small, ACCENT + (al,))
-        centered(d, 372 + dy, "Radar Terrain Masking", f_title, (255, 255, 255, al))
-        a2 = _ease((k - 22) / 22)
-        centered(d, 498, "QGIS plugin running in QGIS 3.44 on real Copernicus DEM data", f_sub,
-                 (220, 228, 240, int(255 * a2)))
-        a3 = _ease((k - 36) / 22)
-        d.rounded_rectangle([W / 2 - 330, 580, W / 2 + 330, 584], 2, fill=ACCENT + (int(200 * a3),))
-        centered(d, 610, "Every frame below is the real QGIS window, captured by QGIS itself", f_small,
-                 (170, 182, 200, int(255 * a3)))
-        img.alpha_composite(ov)
-        img = img.convert("RGB")
-        if k < 15:
-            img = Image.blend(Image.new("RGB", (W, H), (0, 0, 0)), img, k / 15)
-        emit(img)
-    title_last = img
+    xf = 18
+    folder0, _, rows0 = parts[0]
+    card_last = card(backdrop(load(folder0, rows0[0])), "LIVE SOFTWARE DEMO", "Radar Terrain Masking",
+                     "QGIS plugin on real Copernicus DEM data, then the TerraSense portal over MCP",
+                     "Every frame is the real software, captured by QGIS and by the browser",
+                     from_black=True)
 
     # ---------------- pointer sprite (white arrow with a soft shadow)
     SP, sc = 8, 1.85
@@ -877,65 +901,72 @@ def post(frames_dir, out_mp4, stills=None):  # noqa: C901
     ds.polygon(poly, fill=(255, 255, 255, 255), outline=(0, 0, 0, 255))
     ds.line(poly + [poly[0]], fill=(0, 0, 0, 255), width=2, joint="curve")
 
-    # ---------------- captured frames
-    zoom = [0.0, 0.0, float(LW), float(LH)]
-    cap_prev, cap_since = None, 0
-    clicks = []
-    saved = set()
+    # ---------------- captured frames, segment by segment
     last_img = None
-    for i, r in enumerate(rows):
-        tz = r["z"] or [0, 0, LW, LH]
-        k_s = 0.085
-        zoom = [z + (t - z) * k_s for z, t in zip(zoom, tz)]
-        zx, zy, zw, zh = zoom
-        src = load(i)
-        if r.get("m") and stills and r["m"] not in saved:
-            saved.add(r["m"])
-            full(src).save(os.path.join(stills, "qgis_demo_{}.jpg".format(r["m"])), quality=90)
-        img = src.resize((W, H), Image.LANCZOS, box=(zx * s, zy * s, (zx + zw) * s, (zy + zh) * s)).convert("RGBA")
-        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        d = ImageDraw.Draw(ov)
-        sx, sy = W / zw, H / zh
-        cx, cy = (r["c"][0] - zx) * sx, (r["c"][1] - zy) * sy
-        if r["k"]:
-            clicks.append((i, cx, cy))
-            if r["k"] == 2:
-                clicks.append((i + 5, cx, cy))
-        # click ripples
-        for (f0, px, py) in clicks:
-            t = (i - f0) / 15.0
-            if 0 <= t <= 1:
-                rad = 8 + 34 * _ease(t)
-                al = int(230 * (1 - t))
-                d.ellipse([px - rad, py - rad, px + rad, py + rad], outline=ACCENT + (al,), width=4)
-                if t < 0.35:
-                    d.ellipse([px - 9, py - 9, px + 9, py + 9], fill=ACCENT + (int(160 * (1 - t / 0.35)),))
-        # caption (lower third)
-        capt = r["cap"]
-        if capt != cap_prev:
-            cap_prev, cap_since = capt, i
-        if capt:
-            a = _ease((i - cap_since) / 9.0)
-            kick, text = capt
-            tw = max(d.textlength(text, font=f_text), d.textlength(kick, font=f_kick))
-            bx, by = 34 - 24 * (1 - a), H - 150
-            bw, bh = tw + 64, 112
-            d.rounded_rectangle([bx, by, bx + bw, by + bh], 14, fill=(9, 14, 26, int(222 * a)))
-            d.rounded_rectangle([bx, by, bx + 7, by + bh], 3, fill=ACCENT + (int(255 * a),))
-            d.text((bx + 34, by + 18), kick, font=f_kick, fill=ACCENT + (int(255 * a),))
-            d.text((bx + 34, by + 50), text, font=f_text, fill=(255, 255, 255, int(255 * a)))
-        img.alpha_composite(ov)
-        img = img.convert("RGB")
-        img.paste(sprite, (int(round(cx)) - SP, int(round(cy)) - SP), sprite)  # pointer
-        if i < xf:
-            img = Image.blend(title_last, img, _ease(i / xf))
-        emit(img)
-        last_img = img
-        if i % 300 == 0:
-            print("  frame {}/{}".format(i, len(rows)), flush=True)
+    for p_i, (folder, head, rows) in enumerate(parts):
+        lw, lh = head["lw"], head["lh"]
+        s = head["w"] / lw
+        if p_i in CHAPTERS:
+            card_last = card(backdrop(load(folder, rows[0])), *CHAPTERS[p_i], fade_from=last_img)
+        prefix = STILL_PREFIX[min(p_i, len(STILL_PREFIX) - 1)]
+        zoom = [0.0, 0.0, float(lw), float(lh)]
+        cap_prev, cap_since = None, 0
+        clicks = []
+        saved = set()
+        for i, r in enumerate(rows):
+            tz = r["z"] or [0, 0, lw, lh]
+            k_s = 0.085
+            zoom = [z + (t - z) * k_s for z, t in zip(zoom, tz)]
+            zx, zy, zw, zh = zoom
+            src = load(folder, r)
+            if r.get("m") and stills and r["m"] not in saved:
+                saved.add(r["m"])
+                full(src).save(os.path.join(stills, "{}{}.jpg".format(prefix, r["m"])), quality=90)
+            img = src.resize((W, H), Image.LANCZOS, box=(zx * s, zy * s, (zx + zw) * s, (zy + zh) * s)).convert("RGBA")
+            ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(ov)
+            sx, sy = W / zw, H / zh
+            cx, cy = (r["c"][0] - zx) * sx, (r["c"][1] - zy) * sy
+            if r["k"]:
+                clicks.append((i, cx, cy))
+                if r["k"] == 2:
+                    clicks.append((i + 5, cx, cy))
+            # click ripples
+            for (f0, px, py) in clicks:
+                t = (i - f0) / 15.0
+                if 0 <= t <= 1:
+                    rad = 8 + 34 * _ease(t)
+                    al = int(230 * (1 - t))
+                    d.ellipse([px - rad, py - rad, px + rad, py + rad], outline=ACCENT + (al,), width=4)
+                    if t < 0.35:
+                        d.ellipse([px - 9, py - 9, px + 9, py + 9], fill=ACCENT + (int(160 * (1 - t / 0.35)),))
+            # caption (lower third)
+            capt = r["cap"]
+            if capt != cap_prev:
+                cap_prev, cap_since = capt, i
+            if capt:
+                a = _ease((i - cap_since) / 9.0)
+                kick, text = capt[:2]
+                tw = max(d.textlength(text, font=f_text), d.textlength(kick, font=f_kick))
+                bx, by = 34 - 24 * (1 - a), (40 if capt[2:] == ["top"] else H - 150)
+                bw, bh = tw + 64, 112
+                d.rounded_rectangle([bx, by, bx + bw, by + bh], 14, fill=(9, 14, 26, int(222 * a)))
+                d.rounded_rectangle([bx, by, bx + 7, by + bh], 3, fill=ACCENT + (int(255 * a),))
+                d.text((bx + 34, by + 18), kick, font=f_kick, fill=ACCENT + (int(255 * a),))
+                d.text((bx + 34, by + 50), text, font=f_text, fill=(255, 255, 255, int(255 * a)))
+            img.alpha_composite(ov)
+            img = img.convert("RGB")
+            img.paste(sprite, (int(round(cx)) - SP, int(round(cy)) - SP), sprite)  # pointer
+            if i < xf:
+                img = Image.blend(card_last, img, _ease(i / xf))
+            emit(img)
+            last_img = img
+            if i % 300 == 0:
+                print("  part {} frame {}/{}".format(p_i + 1, i, len(rows)), flush=True)
 
     # ---------------- end card
-    bd = backdrop(load(len(rows) - 1))
+    folder_l, _, rows_l = parts[-1]
+    bd = backdrop(load(folder_l, rows_l[-1]))
     lines = [("98.9 %", "agreement with GRASS r.viewshed on real terrain"),
              ("99.2 %", "agreement with an independent brute-force ray test"),
              ("-94 %", "time in radar view: EMCON route vs radar-blind route")]
@@ -952,9 +983,9 @@ def post(frames_dir, out_mp4, stills=None):  # noqa: C901
             d.text((560, y), big, font=_font(64, "Bold"), fill=(255, 255, 255, int(255 * aj)))
             d.text((830, y + 20), txt, font=f_sub, fill=(214, 224, 238, int(255 * aj)))
         a4 = _ease((k - 60) / 20)
-        centered(d, 700, "Radar Terrain Masking v1.0.0  -  QGIS 3.40 LTR / 3.44", f_small,
-                 (200, 210, 225, int(255 * a4)))
-        centered(d, 742, "github.com/info-gallary/radar-terrain-masking", f_small, ACCENT + (int(255 * a4),))
+        centered(d, 700, "Radar Terrain Masking v1.0.0 (QGIS 3.40 LTR / 3.44)  -  TerraSense portal + MCP server",
+                 f_small, (200, 210, 225, int(255 * a4)))
+        centered(d, 742, "github.com/info-gallary/Atlas-TerraSense-RTM", f_small, ACCENT + (int(255 * a4),))
         img.alpha_composite(ov)
         img = img.convert("RGB")
         if k < xf:
@@ -970,12 +1001,42 @@ def post(frames_dir, out_mp4, stills=None):  # noqa: C901
 # =========================================================================== #
 # 3. runner
 # =========================================================================== #
+def clean_env():
+    """The environment minus QGIS's Python settings, so another Python can start cleanly."""
+    return {k: v for k, v in os.environ.items() if k not in ("PYTHONHOME", "PYTHONPATH", "RTM_DEMO_CAPTURE")}
+
+
+def portal_python():
+    """A Python with the TerraSense requirements; QGIS's own Python usually lacks them."""
+    candidates = [[os.environ["TERRASENSE_PYTHON"]]] if os.environ.get("TERRASENSE_PYTHON") else []
+    candidates += [[sys.executable], [shutil.which("python") or "python"], ["py", "-3"]]
+    for cmd in candidates:
+        try:
+            ok = subprocess.run(cmd + ["-c", "import fastapi, mcp, rasterio, websockets"], env=clean_env(),
+                                capture_output=True, timeout=60).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            ok = False
+        if ok:
+            return cmd
+    return None
+
+
+def capture_portal(root, frames):
+    py = portal_python()
+    if py is None:
+        sys.exit("no Python with the TerraSense requirements found - set TERRASENSE_PYTHON "
+                 "(or RTM_DEMO_NO_PORTAL=1 to record the QGIS part only)")
+    print("capturing the TerraSense portal with", " ".join(py), flush=True)
+    subprocess.run(py + [os.path.join(root, "scripts", "record_portal_demo.py"), frames], env=clean_env(),
+                   cwd=root, check=True, timeout=20 * 60)
+
+
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out_mp4 = os.environ.get("RTM_DEMO_OUT") or os.path.join(root, "dist", "radar_terrain_masking_qgis_demo.mp4")
     stills = os.environ.get("RTM_DEMO_STILLS") or os.path.join(root, "docs")
-    if os.environ.get("RTM_DEMO_POSTONLY"):  # re-run post-production on kept frames
-        return post(os.environ["RTM_DEMO_POSTONLY"], out_mp4, stills)
+    if os.environ.get("RTM_DEMO_POSTONLY"):  # re-run post-production on kept frames: QGIS[;portal]
+        return post(os.environ["RTM_DEMO_POSTONLY"].split(os.pathsep), out_mp4, stills)
     data = os.path.join(root, "real_dem_demo")
     if not os.path.exists(os.path.join(data, DEM_NAME)):
         sys.exit("run scripts/real_dem_demo.py first (it creates real_dem_demo/)")
@@ -1018,10 +1079,15 @@ def main():
         print(open(logp, encoding="utf-8").read())
     if not os.path.exists(os.path.join(frames, "meta.jsonl")):
         sys.exit("no frames captured - see the log above")
+    segments = [frames]
+    if not os.environ.get("RTM_DEMO_NO_PORTAL"):
+        portal = os.path.join(work, "portal")
+        capture_portal(root, portal)
+        segments.append(portal)
     os.makedirs(os.path.dirname(out_mp4), exist_ok=True)
-    post(frames, out_mp4, stills)
+    post(segments, out_mp4, stills)
     if os.environ.get("RTM_KEEP_FRAMES"):
-        print("frames kept in", frames)
+        print("frames kept in", work)
     else:
         shutil.rmtree(work, ignore_errors=True)
 

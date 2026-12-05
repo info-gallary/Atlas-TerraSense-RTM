@@ -12,6 +12,7 @@ const state = {
   mode: "2d", mesh: null, angle: -.18, zoom: 1, offsetX: 0, offsetY: 0,
   selected: null, probe: null, transect: [[.08, .64], [.84, .3]], draw: false,
   sites: null, customSites: false, placing: false, screenRequest: 0,
+  datasetNames: {}, lastCall: 0, calls: 0,
 };
 const MAX_SITES = 8;
 const SITE_IDS = "ABCDEFGH";
@@ -468,6 +469,48 @@ function renderStats() {
   box.append(line, bar);
 }
 
+const fixed = (values, digits = 2) => values.map((value) => value.toFixed(digits)).join(", ");
+
+/** One line per MCP call, in the user's terms rather than raw JSON. */
+function describeCall({ tool, arguments: args }) {
+  const name = state.datasetNames[args.dataset] ?? args.dataset;
+  const limits = args.slope_limit == null ? ""
+    : "slope ≤ " + format.format(args.slope_limit) + "° · roughness ≤ " + format.format(args.roughness_limit) + " m";
+  switch (tool) {
+    case "list_terrain_datasets": return "available elevation datasets";
+    case "describe_terrain": return "terrain summary · " + name;
+    case "screen_survey_sites": return (args.sites ? args.sites + " candidate sites" : "3 reference sites") + " · " + limits;
+    case "render_terrain_layer": return args.layer + " layer" + (args.layer === "screening" ? " · " + limits : "");
+    case "inspect_terrain_point": return "map point " + fixed([args.x, args.y], 3);
+    case "sample_elevation_profile": return "transect (" + fixed(args.start) + ") → (" + fixed(args.end) + ")";
+    case "sample_terrain_mesh": return "3D elevation mesh · " + name;
+    default: return Object.entries(args).map(([key, value]) => key + " " + value).join(" · ");
+  }
+}
+
+function callRow(call, tag = "li") {
+  const row = element(tag, null, call.ok ? "ok" : "error");
+  row.title = call.ok ? "Completed" : "Failed";
+  row.append(element("code", call.tool), element("span", describeCall(call)), element("em", format.format(call.ms) + " ms"));
+  return row;
+}
+
+function renderTrail(result) {
+  const trail = get("trail");
+  const calls = result?.trace ?? [];
+  trail.hidden = !calls.length;
+  trail.replaceChildren();
+  if (!calls.length) return;
+  const head = element("div", null, "trail-head");
+  const total = calls.reduce((sum, call) => sum + call.ms, 0);
+  head.append(element("h4", "Evidence trail"), element("span", calls.length + " MCP calls · " + format.format(total) + " ms"));
+  const list = element("ol");
+  list.append(...calls.map((call) => callRow(call)));
+  trail.append(head, list, element("p",
+    "Each figure in this brief comes from the tool calls above. TerraSense recommends; the decision is yours after field checks.",
+    "trail-note"));
+}
+
 function updateBrief() {
   const result = state.brief;
   get("brief-mode").textContent = (result?.mode ?? "Local MCP").toUpperCase();
@@ -476,6 +519,7 @@ function updateBrief() {
     ? measure(result.screening.eligible_pct, "%") + " of terrain within limits"
     : state.customSites ? "Candidate sites" : "Reference sites";
   renderStats();
+  renderTrail(result);
   const output = get("narrative");
   output.hidden = !result;
   output.replaceChildren();
@@ -548,6 +592,10 @@ function reportMarkdown(brief) {
       s.latitude, s.longitude].map(cell).join(" | ") + " |"), "",
     "## Next steps", "",
     ...brief.next_steps.map((step, i) => (i + 1) + ". " + step), "",
+    "## Evidence trail", "",
+    "The MCP tool calls this brief was built from:", "",
+    ...(brief.trace ?? []).map((call) => "- `" + call.tool + "`: " + describeCall(call) + " (" + format.format(call.ms) + " ms"
+      + (call.ok ? "" : ", failed") + ")"), "",
     "## Method and limits", "",
     screening.method, "", screening.limitations, "",
   ];
@@ -719,7 +767,58 @@ get("key-form").onsubmit = (event) => {
 };
 keyDialog.addEventListener("close", () => { keyInput.value = ""; });
 get("clear-key").onclick = () => setKey("");
-get("tools-nav").onclick = () => get("tools-dialog").showModal();
+const toolsDialog = get("tools-dialog");
+const tabs = [...toolsDialog.querySelectorAll("[role=tab]")];
+function showTab(tab) {
+  for (const other of tabs) {
+    other.setAttribute("aria-selected", other === tab);
+    get(other.getAttribute("aria-controls")).hidden = other !== tab;
+  }
+  if (tab.id === "tab-activity") pollActivity().catch(() => {});
+}
+for (const tab of tabs) tab.onclick = () => showTab(tab);
+get("tools-nav").onclick = () => {
+  showTab(tabs[0]);
+  toolsDialog.showModal();
+};
+
+const activityRows = [];
+async function pollActivity() {
+  const { calls } = await data("/api/activity", { after: state.lastCall });
+  if (!calls.length) return;
+  state.lastCall = calls[0].id;
+  state.calls += calls.length;
+  const count = get("call-count");
+  count.hidden = false;
+  count.textContent = state.calls;
+  const list = get("activity-list");
+  const rows = calls.map((call) => {
+    const row = callRow(call);
+    const time = element("time", new Date(call.at * 1000).toLocaleTimeString());
+    time.dateTime = new Date(call.at * 1000).toISOString();
+    row.prepend(time);
+    if (activityRows.length) row.classList.add("fresh");
+    return row;
+  });
+  activityRows.unshift(...rows);
+  activityRows.splice(60).forEach((row) => row.remove());
+  list.prepend(...rows);
+}
+setInterval(() => { if (!document.hidden) pollActivity().catch(() => {}); }, 1500);
+
+get("connect-config").textContent = JSON.stringify({ mcpServers: { terrasense: {
+  command: "C:/path/to/python.exe", args: ["-m", "terrasense.mcp_server"], cwd: "C:/path/to/Atlas-TerraSense-RTM",
+} } }, null, 2);
+get("copy-config").onclick = async () => {
+  const label = get("copy-config").querySelector("span");
+  try {
+    await navigator.clipboard.writeText(get("connect-config").textContent);
+    label.textContent = "Copied";
+  } catch {
+    label.textContent = "Select the text to copy";
+  }
+  setTimeout(() => { label.textContent = "Copy configuration"; }, 1800);
+};
 for (const close of document.querySelectorAll("[data-close]")) {
   close.onclick = () => close.closest("dialog").close();
 }
@@ -736,6 +835,8 @@ async function start() {
     get("connection-dot").classList.add("ready");
     get("connection-title").textContent = "MCP connected";
     get("dataset").replaceChildren(...session.datasets.map(({ id, name }) => new Option(name, id)));
+    state.datasetNames = Object.fromEntries(session.datasets.map(({ id, name }) => [id, name]));
+    get("tools-title").textContent = "MCP tools · " + session.tools.length;
     const tools = session.tools.map((tool) => {
       const details = element("details");
       const inputs = Object.keys(tool.inputSchema.properties ?? {});

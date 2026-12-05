@@ -2,9 +2,12 @@
 
 import asyncio
 import base64
+import itertools
 import json
 import os
 import sys
+import time
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -52,6 +55,9 @@ async def lifespan(app):
 app = FastAPI(title="Atlas TerraSense Planning Intelligence", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
 app.mount("/assets", StaticFiles(directory=WEB), name="assets")
+# Every MCP tool call the workspace makes, newest last, so the evidence behind a result can be audited.
+app.state.activity = deque(maxlen=60)
+app.state.call_ids = itertools.count(1)
 
 
 @app.exception_handler(RequestValidationError)
@@ -59,9 +65,31 @@ async def invalid_request(request: Request, error: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": "Check the input values and try again."})
 
 
-async def call(request, name, **arguments):
-    result = await request.app.state.mcp.call_tool(name, arguments)
-    if result.isError or result.structuredContent is None:
+def summarize(arguments):
+    """Tool inputs as they appear in the activity log: site lists are counted, not copied."""
+    out = {}
+    for key, value in arguments.items():
+        if key == "sites":
+            out[key] = len(value)
+        elif isinstance(value, (list, tuple)):
+            out[key] = [round(v, 4) if isinstance(v, float) else v for v in value]
+        else:
+            out[key] = round(value, 4) if isinstance(value, float) else value
+    return out
+
+
+async def call(request, name, trace=None, **arguments):
+    state = request.app.state
+    entry = {"id": next(state.call_ids), "tool": name, "arguments": summarize(arguments),
+             "at": round(time.time(), 3)}
+    started = time.perf_counter()
+    result = await state.mcp.call_tool(name, arguments)
+    entry["ms"] = round((time.perf_counter() - started) * 1000, 1)
+    entry["ok"] = not result.isError and result.structuredContent is not None
+    state.activity.append(entry)
+    if trace is not None:
+        trace.append(entry)
+    if not entry["ok"]:
         raise HTTPException(422, "The MCP tool could not read this terrain or input. Check the dataset and try again.")
     return result.structuredContent
 
@@ -77,6 +105,12 @@ async def session_info(request: Request):
                                        call(request, "list_terrain_datasets"))
     return {**data, "tools": [{"name": t.name, "title": t.title, "description": t.description,
                                "inputSchema": t.inputSchema} for t in tools.tools]}
+
+
+@app.get("/api/activity")
+async def activity(request: Request, after: int = 0):
+    """Recent MCP tool calls, newest first. Pass the last id you saw as `after` to get only new ones."""
+    return {"calls": [entry for entry in reversed(request.app.state.activity) if entry["id"] > after]}
 
 
 @app.get("/api/overview")
@@ -111,11 +145,11 @@ async def profile(request: Request, x1: Fraction, y1: Fraction, x2: Fraction, y2
                       start=[x1, y1], end=[x2, y2])
 
 
-async def run_screen(request, slope, roughness, dataset, sites=None):
+async def run_screen(request, slope, roughness, dataset, sites=None, trace=None):
     arguments = {"dataset": dataset, "slope_limit": slope, "roughness_limit": roughness}
     if sites:
         arguments["sites"] = [site.model_dump() for site in sites]
-    return await call(request, "screen_survey_sites", **arguments)
+    return await call(request, "screen_survey_sites", trace, **arguments)
 
 
 @app.get("/api/screen")
@@ -174,9 +208,10 @@ def local_brief(screening, objective):
 @app.post("/api/brief")
 async def brief(request: Request, body: BriefRequest):
     # Keep credentials out of MCP arguments and send only a compact evidence summary.
+    trace = []
     study, screening = await asyncio.gather(
-        overview(request, body.dataset),
-        run_screen(request, body.slope, body.roughness, body.dataset, body.sites),
+        call(request, "describe_terrain", trace, dataset=body.dataset),
+        run_screen(request, body.slope, body.roughness, body.dataset, body.sites, trace),
     )
     result = local_brief(screening, body.objective)
     mode, notice = "Local MCP", None
@@ -206,7 +241,8 @@ async def brief(request: Request, body: BriefRequest):
         except (APIError, ValueError):
             notice = "OpenAI could not generate a brief. Check your key and account access. Showing the local MCP brief."
     return {**result.model_dump(), "mode": mode, "notice": notice,
-            "objective": OBJECTIVES[body.objective], "overview": study, "screening": screening}
+            "objective": OBJECTIVES[body.objective], "overview": study, "screening": screening,
+            "trace": sorted(trace, key=lambda entry: entry["id"])}
 
 
 def main(argv=None):
