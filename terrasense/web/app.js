@@ -50,6 +50,7 @@ function element(tag, content, className) {
 function updateStudy() {
   const study = state.study;
   get("map-name").textContent = study.name;
+  get("crumb-dataset").textContent = study.name;
   get("map-source").textContent = study.synthetic ? "Synthetic elevation model" : study.source;
   get("elevation-range").textContent = measure(study.min_m, "") + "–" + measure(study.max_m, " m");
   get("analysis-area").textContent = measure(study.area_km2, " km²");
@@ -74,6 +75,7 @@ async function loadLayer() {
   if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
   state.imageUrl = URL.createObjectURL(blob);
   get("map-image").src = state.imageUrl;
+  map.classList.remove("loading");
   const { legend, unit, palette } = JSON.parse(response.headers.get("X-Terrain-Legend"));
   const colors = layer === "screening" ? [palette[0] + " 50%", palette[1] + " 50%"] : palette;
   get("legend-ramp").style.background = "linear-gradient(90deg," + colors.join(",") + ")";
@@ -232,6 +234,8 @@ function renderMap() {
     marker.title = site.name;
     marker.setAttribute("aria-label", "Inspect " + site.name);
     marker.classList.toggle("selected", site.id === state.selected);
+    marker.classList.add(site.status === "Within limits" ? "ok" : site.status === "No data" ? "nodata" : "review");
+    marker.title = site.name + " · " + site.status;
     marker.onclick = () => selectSite(site);
     place(marker, site.x, site.y);
   }
@@ -405,6 +409,8 @@ async function loadDataset(dataset) {
     get("map-image").removeAttribute("src");
   }
   get("map-name").textContent = get("dataset").selectedOptions[0]?.textContent ?? "Terrain";
+  get("crumb-dataset").textContent = get("map-name").textContent;
+  map.classList.add("loading");
   get("map-source").textContent = "";
   get("legend-min").textContent = "—";
   get("legend-max").textContent = "—";
@@ -441,6 +447,27 @@ async function loadDataset(dataset) {
   }
 }
 
+function renderStats() {
+  const box = get("brief-stats");
+  const sites = state.brief?.screening.sites ?? [];
+  box.hidden = !sites.length;
+  box.replaceChildren();
+  if (!sites.length) return;
+  const count = (status) => sites.filter((site) => site.status === status).length;
+  const ok = count("Within limits");
+  const bar = element("div", null, "stat-bar");
+  for (const site of sites) {
+    const tone = site.status === "Within limits" ? "ok" : site.status === "No data" ? "nodata" : "review";
+    const segment = element("span", site.id, tone);
+    segment.title = site.name + " · " + site.status;
+    bar.append(segment);
+  }
+  const line = element("p");
+  line.append(element("strong", ok + " of " + sites.length), " sites within limits · "
+    + measure(state.brief.screening.eligible_km2, " km²") + " of qualifying terrain");
+  box.append(line, bar);
+}
+
 function updateBrief() {
   const result = state.brief;
   get("brief-mode").textContent = (result?.mode ?? "Local MCP").toUpperCase();
@@ -448,6 +475,7 @@ function updateBrief() {
   get("result-label").textContent = result
     ? measure(result.screening.eligible_pct, "%") + " of terrain within limits"
     : state.customSites ? "Candidate sites" : "Reference sites";
+  renderStats();
   const output = get("narrative");
   output.hidden = !result;
   output.replaceChildren();
@@ -659,6 +687,11 @@ get("draw-profile").onclick = async () => {
   renderMap();
 };
 get("dataset").onchange = (event) => loadDataset(event.target.value);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+  if (state.placing) get("add-site").click();
+  else if (state.draw) get("draw-profile").click();
+});
 for (const button of layerButtons) {
   button.onclick = () => {
     state.layer = button.dataset.layer;

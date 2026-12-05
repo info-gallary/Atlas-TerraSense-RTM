@@ -46,7 +46,7 @@
 
 <main id="workspace">
   <header class="topbar">
-    <div class="breadcrumbs"><span>Atlas Series</span><svg><use href="#chevron"/></svg><strong>TerraSense</strong></div>
+    <div class="breadcrumbs"><span>Atlas</span><svg><use href="#chevron"/></svg><span>TerraSense</span><svg><use href="#chevron"/></svg><strong id="crumb-dataset">Loading…</strong></div>
     <button id="key-button" class="button subtle"><svg><use href="#key"/></svg><span>API key</span></button>
   </header>
   <div class="content">
@@ -61,7 +61,8 @@
     </div>
     <p class="error-banner" id="workspace-error" role="alert" hidden></p>
 
-    <div class="primary-grid">
+    <div class="workspace-grid">
+      <div class="main-col">
       <section class="panel map-panel" aria-labelledby="map-heading">
         <header class="panel-header"><div class="panel-title"><svg><use href="#layers"/></svg><h2 id="map-heading">Terrain explorer</h2></div>
           <div class="segments" aria-label="Map perspective"><button id="flat" aria-pressed="true">2D</button><button id="perspective" aria-pressed="false">3D</button></div>
@@ -92,6 +93,24 @@
           <span id="projection">—</span>
         </footer>
       </section>
+      <div class="secondary-grid">
+        <section class="panel evidence-panel" aria-labelledby="snapshot-heading">
+          <header class="panel-header"><div class="panel-title"><svg><use href="#terrain"/></svg><h2 id="snapshot-heading">Terrain snapshot</h2></div></header>
+          <dl class="metrics">
+            <div><dt>Elevation range</dt><dd id="elevation-range">—</dd></div>
+            <div><dt>Analysis area</dt><dd id="analysis-area">—</dd></div>
+            <div><dt>Mean slope</dt><dd id="mean-slope">—</dd></div>
+            <div><dt>Grid resolution</dt><dd id="grid-resolution">—</dd></div>
+          </dl>
+        </section>
+        <section class="panel evidence-panel" aria-labelledby="profile-heading">
+          <header class="panel-header"><div class="panel-title"><svg><use href="#profile-icon"/></svg><h2 id="profile-heading">Elevation profile</h2></div>
+            <button id="draw-profile" class="button subtle">Draw transect</button>
+          </header>
+          <div class="profile-body"><div id="profile-chart"></div><div class="profile-meta"><span id="profile-distance"></span><span id="profile-readout" aria-live="polite"></span></div></div>
+        </section>
+      </div>
+      </div>
 
       <section class="panel decision-panel" id="decision" aria-labelledby="decision-heading">
         <header class="panel-header">
@@ -115,6 +134,7 @@
                 <button id="export-json" class="chip-button" type="button" title="Download the brief and evidence as JSON"><svg><use href="#download"/></svg>JSON</button>
               </div>
             </div>
+            <div id="brief-stats" class="brief-stats" hidden></div>
             <div id="site-list" class="site-list"><p>Loading site evidence…</p></div>
             <div class="site-actions">
               <button id="add-site" class="button subtle" type="button"><svg><use href="#plus"/></svg><span>Place a site</span></button>
@@ -126,23 +146,6 @@
       </section>
     </div>
 
-    <div class="secondary-grid">
-      <section class="panel evidence-panel" aria-labelledby="snapshot-heading">
-        <header class="panel-header"><div class="panel-title"><svg><use href="#terrain"/></svg><h2 id="snapshot-heading">Terrain snapshot</h2></div></header>
-        <dl class="metrics">
-          <div><dt>Elevation range</dt><dd id="elevation-range">—</dd></div>
-          <div><dt>Analysis area</dt><dd id="analysis-area">—</dd></div>
-          <div><dt>Mean slope</dt><dd id="mean-slope">—</dd></div>
-          <div><dt>Grid resolution</dt><dd id="grid-resolution">—</dd></div>
-        </dl>
-      </section>
-      <section class="panel evidence-panel" aria-labelledby="profile-heading">
-        <header class="panel-header"><div class="panel-title"><svg><use href="#profile-icon"/></svg><h2 id="profile-heading">Elevation profile</h2></div>
-          <button id="draw-profile" class="button subtle">Draw transect</button>
-        </header>
-        <div class="profile-body"><div id="profile-chart"></div><div class="profile-meta"><span id="profile-distance"></span><span id="profile-readout" aria-live="polite"></span></div></div>
-      </section>
-    </div>
   </div>
 </main>
 

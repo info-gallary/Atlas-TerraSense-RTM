@@ -1,4 +1,8 @@
-# Radar Terrain Masking — QGIS Processing plugin
+# Atlas TerraSense · Radar Terrain Masking (RTM)
+
+This repository holds the **Radar Terrain Masking QGIS plugin** (TerraSense TS-01) and **TerraSense**, a local terrain-screening workspace built on the same numerical core. Both are by Atlas AI Research.
+
+## Radar Terrain Masking — QGIS Processing plugin
 
 A QGIS Processing plugin that implements two specifications by Jayneshkumar Vishwakarma:
 
