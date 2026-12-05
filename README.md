@@ -251,6 +251,6 @@ docs/                       README images (synthetic demo, real-terrain stills, 
 dist/                       installable zip
 ```
 
-Licence: GPL-2.0-or-later (see `radar_terrain_masking/LICENSE`).
+Licence: all rights reserved. You need written permission from the authors to use, copy, modify or redistribute this work; see [LICENSE](LICENSE). The QGIS plugin (`radar_terrain_masking/`) and the few scripts that run inside QGIS stay under GPL-2.0-or-later, because QGIS's own licence requires it. Versions published up to commit `ff2a3fc` were released under GPL-2.0-or-later.
 
 Contacts: Jayneshkumar Vishwakarma (<jayneshvivishwakarma@gmail.com>), Nisarg Vashi (<vashi.nisarg7@gmail.com>).

@@ -69,4 +69,8 @@ Map input coordinates range from 0 to 1. The origin is the upper-left raster edg
 
 ## Tests
 
-With the requirements installed, run `python -m pytest tests/test_terrasense.py` from the repository root. The tests start the real MCP server. When the plugin's test runner (`scriptsun_tests.bat`) uses QGIS's Python, which usually lacks these packages, the TerraSense tests are skipped rather than failing.
+With the requirements installed, run `python -m pytest tests/test_terrasense.py` from the repository root. The tests start the real MCP server. When the plugin's test runner (`scripts\run_tests.bat`) uses QGIS's Python, which usually lacks these packages, the TerraSense tests are skipped rather than failing.
+
+## Licence
+
+TerraSense is not open source. All rights are reserved, and using, copying, modifying, hosting or redistributing it needs written permission from the authors. See [LICENSE](../LICENSE) for the terms and contacts.
