@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f18">
+  <title>TerraSense · Atlas Planning Intelligence</title>
+  <link rel="icon" href="/assets/atlas-mark.webp">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" type="module"></script>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="terrain" viewBox="0 0 24 24"><path d="m2 19 7-11 4 6 3-4 6 9H2Z"/><path d="m7 11 2 2 2-2"/></symbol>
+  <symbol id="brief" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H6V3h1Zm7 0v5h4M9 12h6m-6 4h6"/></symbol>
+  <symbol id="tools" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3m6 0h4"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="key" viewBox="0 0 24 24"><circle cx="8" cy="9" r="4"/><path d="m11 12 8 8m-4-4 2-2m1 5 2-2"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 2c1 6 3 8 9 10-6 1-8 3-9 9-1-6-3-8-9-9 6-2 8-4 9-10ZM20 2v5m-2.5-2.5h5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></symbol>
+  <symbol id="profile-icon" viewBox="0 0 24 24"><path d="M3 4v16h18M5 16l4-6 4 3 6-8"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="TerraSense home">
+    <img src="/assets/atlas-mark.webp" alt="" width="42" height="42">
+    <div><strong>Terra<span>Sense</span></strong><small>AN ATLAS PRODUCT</small></div>
+  </a>
+  <div class="nav-label">WORKSPACE</div>
+  <nav aria-label="Workspace">
+    <a class="nav-item active" href="#workspace"><svg><use href="#terrain"/></svg> Terrain Workspace</a>
+    <a class="nav-item" href="#decision"><svg><use href="#brief"/></svg> Decision Brief</a>
+    <button class="nav-item" id="tools-nav"><svg><use href="#tools"/></svg> MCP Tools</button>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="connection"><i id="connection-dot"></i><div><strong id="connection-title">Connecting to MCP</strong><small>Atlas TerraSense server</small></div></div>
+    <button class="nav-item" id="key-nav"><svg><use href="#key"/></svg> API Settings</button>
+  </div>
+</aside>
+
+<main id="workspace">
+  <header class="topbar">
+    <div class="breadcrumbs"><span>Atlas Series</span><svg><use href="#chevron"/></svg><strong>TerraSense</strong></div>
+    <button id="key-button" class="button subtle"><svg><use href="#key"/></svg><span>API key</span></button>
+  </header>
+  <div class="content">
+    <div class="page-heading">
+      <div><div class="eyebrow"><span></span> ATLAS / TERRASENSE</div>
+        <h1>Planning intelligence</h1>
+        <p>Explore terrain, compare candidate sites, and turn the evidence into a planning brief.</p>
+      </div>
+      <label class="dataset-select"><svg><use href="#pin"/></svg>
+        <select id="dataset" aria-label="Elevation dataset"><option value="ladakh">Ladakh Highlands</option></select>
+      </label>
+    </div>
+    <p class="error-banner" id="workspace-error" role="alert" hidden></p>
+
+    <div class="primary-grid">
+      <section class="panel map-panel" aria-labelledby="map-heading">
+        <header class="panel-header"><div class="panel-title"><svg><use href="#layers"/></svg><h2 id="map-heading">Terrain explorer</h2></div>
+          <div class="segments" aria-label="Map perspective"><button id="flat" aria-pressed="true">2D</button><button id="perspective" aria-pressed="false">3D</button></div>
+        </header>
+        <div id="map" class="map">
+          <div id="map-world" class="map-world">
+            <img id="map-image" alt="Shaded terrain raster" draggable="false">
+            <canvas id="mesh" aria-label="Perspective elevation view" hidden></canvas>
+            <div class="map-grid"></div>
+            <div id="markers"></div>
+          </div>
+          <div class="map-location"><span></span><div><strong id="map-name">Ladakh Highlands</strong><small id="map-source">Synthetic elevation model</small></div></div>
+          <div class="map-tools">
+            <button id="zoom-in" class="square" aria-label="Zoom in" title="Zoom in"><svg><use href="#plus"/></svg></button>
+            <button id="zoom-out" class="square" aria-label="Zoom out" title="Zoom out"><svg><use href="#minus"/></svg></button>
+            <button id="reset" class="square" aria-label="Reset map view" title="Reset map view"><svg><use href="#target"/></svg></button>
+          </div>
+          <div id="north" class="north" aria-label="North"><span>N</span><span>▲</span></div>
+          <div id="map-hint" class="map-hint" aria-live="polite">Click terrain to inspect</div>
+          <div class="legend"><div id="legend-ramp"></div><div><span id="legend-min">—</span><span id="legend-max">—</span></div></div>
+        </div>
+        <footer class="map-footer">
+          <div class="layer-buttons" aria-label="Terrain layers">
+            <button data-layer="relief" aria-pressed="true">Relief</button><button data-layer="elevation" aria-pressed="false">Elevation</button>
+            <button data-layer="slope" aria-pressed="false">Slope</button><button data-layer="roughness" aria-pressed="false">Roughness</button>
+            <button data-layer="screening" aria-pressed="false">Screening</button>
+          </div>
+          <span id="projection">—</span>
+        </footer>
+      </section>
+
+      <section class="panel decision-panel" id="decision" aria-labelledby="decision-heading">
+        <header class="panel-header">
+          <div class="panel-title"><svg><use href="#spark"/></svg><h2 id="decision-heading">Decision brief</h2></div>
+          <span id="brief-mode" class="status-chip">LOCAL MCP</span>
+        </header>
+        <div class="decision-body">
+          <p>Screen candidate sites against your slope and roughness limits. Start from the three reference sites or place your own on the map.</p>
+          <form id="brief-form">
+            <label class="field">Survey objective<select id="objective"><option value="field">Field survey staging</option><option value="monitoring">Environmental monitoring</option><option value="sampling">Terrain sampling</option></select></label>
+            <div class="field-row">
+              <label class="field">Max slope <span class="with-unit"><input id="slope" type="number" min="0" max="90" step="0.1" value="18" required><span>°</span></span></label>
+              <label class="field">Max roughness <span class="with-unit"><input id="roughness" type="number" min="0" max="1000" step="0.1" value="15" required><span>m</span></span></label>
+            </div>
+            <button class="button primary" id="generate" type="submit"><svg><use href="#spark"/></svg><span>Generate decision brief</span><svg><use href="#arrow"/></svg></button>
+          </form>
+          <div class="brief-result" aria-live="polite">
+            <div class="result-heading"><h3 id="result-label">Reference sites</h3>
+              <div class="export-group" id="export" hidden>
+                <button id="export-report" class="chip-button" type="button" title="Download a readable report (Markdown)"><svg><use href="#download"/></svg>Report</button>
+                <button id="export-json" class="chip-button" type="button" title="Download the brief and evidence as JSON"><svg><use href="#download"/></svg>JSON</button>
+              </div>
+            </div>
+            <div id="site-list" class="site-list"><p>Loading site evidence…</p></div>
+            <div class="site-actions">
+              <button id="add-site" class="button subtle" type="button"><svg><use href="#plus"/></svg><span>Place a site</span></button>
+              <button id="reset-sites" class="link-button" type="button" hidden>Back to reference sites</button>
+            </div>
+            <div id="narrative" hidden></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="secondary-grid">
+      <section class="panel evidence-panel" aria-labelledby="snapshot-heading">
+        <header class="panel-header"><div class="panel-title"><svg><use href="#terrain"/></svg><h2 id="snapshot-heading">Terrain snapshot</h2></div></header>
+        <dl class="metrics">
+          <div><dt>Elevation range</dt><dd id="elevation-range">—</dd></div>
+          <div><dt>Analysis area</dt><dd id="analysis-area">—</dd></div>
+          <div><dt>Mean slope</dt><dd id="mean-slope">—</dd></div>
+          <div><dt>Grid resolution</dt><dd id="grid-resolution">—</dd></div>
+        </dl>
+      </section>
+      <section class="panel evidence-panel" aria-labelledby="profile-heading">
+        <header class="panel-header"><div class="panel-title"><svg><use href="#profile-icon"/></svg><h2 id="profile-heading">Elevation profile</h2></div>
+          <button id="draw-profile" class="button subtle">Draw transect</button>
+        </header>
+        <div class="profile-body"><div id="profile-chart"></div><div class="profile-meta"><span id="profile-distance"></span><span id="profile-readout" aria-live="polite"></span></div></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<dialog id="api-dialog" aria-labelledby="key-title">
+  <header class="dialog-header"><h2 id="key-title">API settings</h2><button class="icon-button" data-close aria-label="Close"><svg><use href="#close"/></svg></button></header>
+  <p>Use an OpenAI API key to add a model-written interpretation to your MCP brief. The app keeps the key in memory until you reload. OpenAI receives the screening summary when you generate a brief.</p>
+  <form id="key-form"><label class="field">OpenAI API key<input id="api-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…" maxlength="512"></label>
+    <div class="dialog-actions"><button class="button subtle" id="clear-key" type="button">Remove key</button><button class="button primary" type="submit">Save for this session</button></div>
+  </form>
+</dialog>
+<dialog id="tools-dialog" aria-labelledby="tools-title">
+  <header class="dialog-header"><h2 id="tools-title">MCP tools</h2><button class="icon-button" data-close aria-label="Close"><svg><use href="#close"/></svg></button></header>
+  <div id="tool-list">Connecting to the server…</div>
+</dialog>
+</body>
+</html>

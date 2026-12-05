@@ -5,6 +5,8 @@ A QGIS Processing plugin that implements two specifications by Jayneshkumar Vish
 1. **3D Terrain-Aspect Radar Occlusion & Low-Altitude Trajectory Plugin.** Covers Modules A–G, the unified friction surface and an anisotropic least-cost EMCON route.
 2. **Radar Vision & Electromagnetic Visibility Engine (DRONE-UAV-P2/RADAR-VIS-01).** A dual-mode engine: geometric line of sight, or refraction plus diffraction with a 3-zone map.
 
+**Atlas TerraSense** is Atlas's planning intelligence MCP tool. Its first workflow reuses the plugin's terrain calculations for civilian survey planning. See the [TerraSense setup guide](terrasense/README.md).
+
 The plugin runs **fully air-gapped**. It needs only the NumPy, SciPy and GDAL that ship with QGIS. GRASS `r.viewshed` is an optional second line-of-sight engine.
 
 | Attenuation + EMCON route (full pipeline) | Radar Vision zones (Mode 2) |
@@ -226,6 +228,7 @@ radar_terrain_masking/      the plugin (install this folder or the zip)
   algorithms/               Processing algorithms, styling, GRASS bridge
 tests/                      unit + QGIS integration tests
 scripts/                    sample data, demo rendering, real-DEM proof, both videos, packaging, test runner
+terrasense/                 TerraSense: local terrain-screening workspace + MCP server (own requirements)
 sample_data/                synthetic demo theatre
 docs/                       README images (synthetic demo, real-terrain stills, QGIS GUI stills)
 dist/                       installable zip
